@@ -98,6 +98,12 @@ fun LibraryScreen(act: MainActivity) {
         // ключ продлевается сам, если до конца меньше месяца
         runCatching { Api.check().optString("token").takeIf { it.isNotBlank() }?.let { Prefs.token = it } }
     }
+    // вернулись из плеера / в приложение — обновить «Продолжить» и полоски просмотра
+    LaunchedEffect(act.libReload) {
+        if (act.libReload == 0) return@LaunchedEffect
+        delay(700)                                 // даём уйти последней позиции
+        error = loadLibrary(act)
+    }
     // прогресс загрузок
     LaunchedEffect(Unit) {
         while (true) {

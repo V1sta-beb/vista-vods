@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     var loggedIn by mutableStateOf(false)
     var inPip by mutableStateOf(false)
     var fullscreen by mutableStateOf(false)
+    var libReload by mutableIntStateOf(0)        // +1 — список перечитать с сервера
     private var controller: ListenableFuture<MediaController>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,6 +131,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        if (playing == null) libReload++          // вернулись в приложение — свежий список
+    }
+
     override fun onStop() {
         super.onStop()
         val p = PlayerHolder.get(this)
@@ -163,6 +170,7 @@ class MainActivity : ComponentActivity() {
         p.pause()
         p.clearMediaItems()
         playing = null
+        libReload++
         if (fullscreen) goFullscreen(false)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         updatePip()
