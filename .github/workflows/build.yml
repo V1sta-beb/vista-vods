@@ -1,0 +1,59 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build release APK
+        id: build
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease 2>&1 | tee build.log
+
+      # лог сборки — в ветку ci-log (его читает Claude через git, т.к. API Actions ему недоступен)
+      - name: Save build log
+        if: always()
+        run: |
+          STATUS="${{ steps.build.outcome }}"
+          mkdir -p /tmp/log && cd /tmp/log
+          git init -q && git checkout -q -b ci-log
+          { echo "run ${{ github.run_number }} commit ${{ github.sha }} status $STATUS"; echo; \
+            grep -E "^e: |error:|FAILURE|What went wrong|BUILD (SUCCESSFUL|FAILED)|Could not|> " "$GITHUB_WORKSPACE/build.log" | head -300; } > summary.txt || true
+          tail -c 400000 "$GITHUB_WORKSPACE/build.log" > build.log || true
+          git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "build ${{ github.run_number }}: $STATUS"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-log
+
+      - name: Publish release
+        if: steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk vista-vods.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest vista-vods.apk \
+            --title "Vista VODs 1.0.${{ github.run_number }}" \
+            --notes "Плеер записей стримов. Скачайте vista-vods.apk на телефон и установите."
