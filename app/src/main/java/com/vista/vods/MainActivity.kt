@@ -260,8 +260,9 @@ fun LoginScreen(act: MainActivity) {
                         act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$bot?start=app_$n")))
                     } catch (e: Exception) {
                         busy = false
-                        status = "Не получилось подключиться к $srv: ${e.message ?: e.javaClass.simpleName}.\n" +
-                            "Нужен сервер плеера версии 2.1 или новее."
+                        val m = e.message ?: e.javaClass.simpleName
+                        status = "Не получилось подключиться к $srv: $m." +
+                            if (m.contains("404")) "\nНужен сервер плеера версии 2.1 или новее." else ""
                     }
                 }
             },

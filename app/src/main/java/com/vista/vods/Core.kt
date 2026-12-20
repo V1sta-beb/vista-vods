@@ -10,8 +10,13 @@ import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.dnsoverhttps.DnsOverHttps
+import java.net.InetAddress
+import java.net.UnknownHostException
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -92,6 +97,9 @@ object Prefs {
     fun dlMeta(): JSONObject = runCatching { JSONObject(sp.getString("dlMeta", "{}") ?: "{}") }.getOrDefault(JSONObject())
     fun saveDlMeta(o: JSONObject) = sp.edit().putString("dlMeta", o.toString()).apply()
 
+    fun lastIp(host: String): String = sp.getString("ip:$host", "") ?: ""
+    fun setLastIp(host: String, ip: String) = sp.edit().putString("ip:$host", ip).apply()
+
     fun logout() {
         sp.edit().remove("token").remove("cachedList").apply()
     }
@@ -100,8 +108,40 @@ object Prefs {
 // ---------------------------------------------------------------- сервер
 class Unauthorized : IOException("401")
 
+/**
+ * DNS с запасными вариантами: у некоторых операторов/роутеров адреса *.duckdns.org
+ * не находятся или находятся через раз. Тогда спрашиваем Cloudflare/Google по HTTPS,
+ * а если и они недоступны — берём последний найденный IP.
+ */
+object SmartDns : Dns {
+    private val boot = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build()
+    private val cloudflare = DnsOverHttps.Builder().client(boot)
+        .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
+        .bootstrapDnsHosts(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("1.0.0.1")).build()
+    private val google = DnsOverHttps.Builder().client(boot)
+        .url("https://dns.google/dns-query".toHttpUrl())
+        .bootstrapDnsHosts(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("8.8.4.4")).build()
+
+    override fun lookup(hostname: String): List<InetAddress> {
+        for (dns in listOf(Dns.SYSTEM, cloudflare, google)) {
+            try {
+                val r = dns.lookup(hostname).filter { !it.isAnyLocalAddress && !it.isLoopbackAddress }
+                if (r.isNotEmpty()) {
+                    r.firstOrNull { it is java.net.Inet4Address }?.let { Prefs.setLastIp(hostname, it.hostAddress ?: "") }
+                    return r
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val last = Prefs.lastIp(hostname)
+        if (last.isNotBlank()) return listOf(InetAddress.getByName(last))
+        throw UnknownHostException("Не удалось найти адрес $hostname (DNS телефона, Cloudflare и Google не ответили)")
+    }
+}
+
 object Api {
     val http: OkHttpClient = OkHttpClient.Builder()
+        .dns(SmartDns)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(40, TimeUnit.SECONDS)
         .build()
