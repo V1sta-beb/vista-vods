@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
     }
 
     // ---------- полный экран: горизонтально, без системных панелей
-    fun setFullscreen(on: Boolean) {
+    fun goFullscreen(on: Boolean) {
         fullscreen = on
         requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -163,7 +163,7 @@ class MainActivity : ComponentActivity() {
         p.pause()
         p.clearMediaItems()
         playing = null
-        if (fullscreen) setFullscreen(false)
+        if (fullscreen) goFullscreen(false)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         updatePip()
     }
@@ -194,7 +194,7 @@ fun Root(act: MainActivity) {
     }
     val pl = act.playing
     if (pl != null) {
-        BackHandler { if (act.fullscreen) act.setFullscreen(false) else act.closePlayer() }
+        BackHandler { if (act.fullscreen) act.goFullscreen(false) else act.closePlayer() }
         PlayerScreen(act, pl.first, pl.second, landscape)
     } else {
         LibraryScreen(act)

@@ -243,7 +243,7 @@ fun PlayerScreen(act: MainActivity, album: Album, part: Part, landscape: Boolean
                     0f to Color(0x99000000), 0.25f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color(0xC0000000)))) {
                     // верх: назад и название (во весь экран)
                     if (full) Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBtn(Ic.Back, "Назад") { if (act.fullscreen) act.setFullscreen(false) else act.closePlayer() }
+                        IconBtn(Ic.Back, "Назад") { if (act.fullscreen) act.goFullscreen(false) else act.closePlayer() }
                         Column(Modifier.weight(1f)) {
                             Text(album.shownTitle, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (album.parts.size > 1) Text("Часть ${part.n} из ${album.parts.size}", color = Color(0xCCFFFFFF), fontSize = 12.sp)
@@ -286,9 +286,9 @@ fun PlayerScreen(act: MainActivity, album: Album, part: Part, landscape: Boolean
                             IconBtn(Ic.Gear, "Настройки") { sheet = true }
                             IconBtn(if (full) Ic.FsExit else Ic.Fs, "Весь экран") {
                                 if (full) {
-                                    act.setFullscreen(false)
+                                    act.goFullscreen(false)
                                     if (landscape) act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                } else act.setFullscreen(true)
+                                } else act.goFullscreen(true)
                             }
                         }
                     }
